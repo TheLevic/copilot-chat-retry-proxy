@@ -1,0 +1,100 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    # The official Python images, because the runner image no longer ships 3.9.
+    container: python:${{ matrix.python-version }}-slim
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.9 is the RHEL 9 system Python the README targets.
+        python-version: ["3.9", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run tests
+        run: python3 -m unittest -v
+
+  # RHEL 9's own Python, and the installer's fallback for logins without a user systemd.
+  rhel9:
+    runs-on: ubuntu-latest
+    container: registry.access.redhat.com/ubi9/ubi
+    timeout-minutes: 10
+    env:
+      ALLOW_ROOT: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest
+      - run: sh install.sh --upstream https://api.example.com
+      - run: sh install.sh status
+      - run: sh install.sh uninstall --purge
+
+  linux-systemd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start a user systemd
+        run: |
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+      - run: sh install.sh --upstream https://api.example.com
+      - name: The proxy comes back after a crash
+        run: |
+          systemctl --user is-enabled copilot-retry-proxy
+          kill -9 "$(systemctl --user show -p MainPID --value copilot-retry-proxy)"
+          sleep 5
+          sh install.sh status
+      - run: sh install.sh uninstall --purge
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {python-version: "3.9", shell: powershell}  # Windows PowerShell 5.1
+          - {python-version: "3.14", shell: pwsh}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m unittest -v
+      - run: .\install.cmd install --upstream https://api.example.com
+      - name: It runs from a scheduled task
+        run: schtasks /Query /TN copilot-retry-proxy
+      - run: .\install.cmd install  # again, as an upgrade
+      - name: The proxy comes back after a crash
+        run: |
+          $before = (Invoke-RestMethod http://127.0.0.1:8765/healthz).pid
+          Stop-Process -Id $before -Force
+          Start-Sleep 6
+          $after = (Invoke-RestMethod http://127.0.0.1:8765/healthz).pid
+          if ($after -eq $before) { throw "still the old process" }
+      - name: Stopping leaves nothing behind
+        run: |
+          .\install.cmd stop
+          if (Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue) { throw "still listening" }
+      - run: .\install.cmd restart
+      - run: .\install.cmd uninstall --purge
+      - name: Install with the private Python, as on a PC without one
+        env:
+          USE_PRIVATE_PYTHON: "1"
+        run: .\install.cmd install --no-vscode
+      - name: It runs on the private Python
+        run: |
+          $id = (Invoke-RestMethod http://127.0.0.1:8765/healthz).pid
+          $path = (Get-Process -Id $id).Path
+          if ($path -notlike "*\copilot-retry-proxy\python\*") { throw "runs on $path" }
+      - run: .\install.cmd uninstall

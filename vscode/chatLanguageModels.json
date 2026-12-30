@@ -1,0 +1,42 @@
+[
+  {
+    "name": "Copilot Retry Proxy",
+    "vendor": "customendpoint",
+    "apiType": "chat-completions",
+    "models": [
+      {
+        "id": "gemini-4-neon-withtools",
+        "name": "Neon Native Tools (auto Assist fallback, 350k)",
+        "url": "http://127.0.0.1:8765/v1/chat/completions",
+        "toolCalling": true,
+        "vision": true,
+        "thinking": true,
+        "supportsReasoningEffort": ["medium"],
+        "maxInputTokens": 350000,
+        "maxOutputTokens": 32000
+      },
+      {
+        "id": "gemini-4-neon-withtools-large",
+        "name": "Neon Native Tools Large (auto Assist fallback, 350k, 64k out)",
+        "url": "http://127.0.0.1:8765/v1/chat/completions",
+        "toolCalling": true,
+        "vision": true,
+        "thinking": true,
+        "supportsReasoningEffort": ["medium"],
+        "maxInputTokens": 350000,
+        "maxOutputTokens": 64000
+      },
+      {
+        "id": "gemini-4-neon",
+        "name": "Neon Assist + Emulated Tools (FREE, 350k)",
+        "url": "http://127.0.0.1:8765/v1/chat/completions",
+        "toolCalling": true,
+        "vision": true,
+        "thinking": true,
+        "supportsReasoningEffort": ["medium"],
+        "maxInputTokens": 350000,
+        "maxOutputTokens": 32000
+      }
+    ]
+  }
+]
