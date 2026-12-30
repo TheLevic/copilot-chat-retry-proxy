@@ -789,7 +789,18 @@ def main(argv=None) -> int:
     parser.add_argument("--with-vscode", action="store_true", help="also download and install VS Code, or update it")
     parser.add_argument("--no-vscode", action="store_true", help="don't touch VS Code or its model list")
     parser.add_argument("--purge", action="store_true", help="with uninstall: delete settings and logs too")
+    parser.add_argument("--pause", action="store_true", help=argparse.SUPPRESS)  # from install.cmd
     args = parser.parse_args(argv)
+    code = run_command(args)
+    if args.pause and sys.stdin and sys.stdin.isatty():
+        try:
+            input("\nPress Enter to close this window. ")
+        except EOFError:
+            pass
+    return code
+
+
+def run_command(args) -> int:
     if not ON_WINDOWS and os.geteuid() == 0 and not os.environ.get("ALLOW_ROOT"):
         say("Run this as your normal user, without sudo.")
         return 1

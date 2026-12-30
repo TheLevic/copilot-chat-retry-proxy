@@ -17,24 +17,21 @@ if not defined PY for %%K in (HKCU\Software\Python HKLM\Software\Python) do (
 :private
 if not defined PY call :try "%PRIVATE%\python.exe"
 if not defined PY call :download
-if not defined PY (
-    echo.
-    echo Python 3.9 or later is needed and couldn't be set up automatically.
-    echo Install it from https://www.python.org/downloads/ ^(no admin needed^) and run this again.
-    if "%~1"=="" if not defined CI pause
-    exit /b 1
-)
+if not defined PY goto nopython
 
-rem One block, so cmd has read all of it before an uninstall deletes this file.
-(
-    "%PY%" "%~dp0install.py" %*
-    if errorlevel 1 (
-        if "%~1"=="" if not defined CI pause
-        exit /b 1
-    )
-    if "%~1"=="" if not defined CI pause
-    exit /b 0
-)
+rem Started without a command, probably by a double-click: keep the window open at the end.
+set "PAUSE="
+if "%~1"=="" if not defined CI set "PAUSE=--pause"
+rem The goto fails on purpose, which ends this script before Python runs. That way Python's exit
+rem code is passed on, and an uninstall can delete this file. npm's launchers do the same.
+endlocal & goto #_undefined_# 2>nul || title %COMSPEC% & "%PY%" "%~dp0install.py" %* %PAUSE%
+
+:nopython
+echo.
+echo Python 3.9 or later is needed and couldn't be set up automatically.
+echo Install it from https://www.python.org/downloads/ (no admin needed) and run this again.
+if "%~1"=="" if not defined CI pause
+exit /b 1
 
 :try
 if defined PY exit /b 0

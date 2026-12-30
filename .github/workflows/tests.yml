@@ -88,10 +88,23 @@ jobs:
           if (Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue) { throw "still listening" }
       - run: .\install.cmd restart
       - run: .\install.cmd uninstall --purge
+      - name: Failures are reported as failures
+        env:
+          USE_PRIVATE_PYTHON: "1"
+        run: |
+          $temp = $env:TEMP
+          $env:TEMP = "Z:\missing"  # the Python download has nowhere to go
+          .\install.cmd install --no-vscode --upstream https://api.example.com
+          if ($LASTEXITCODE -ne 1) { throw "no Python: exit code $LASTEXITCODE" }
+          $env:TEMP = $temp
+          $env:USE_PRIVATE_PYTHON = $null
+          .\install.cmd install --no-vscode  # no API address
+          if ($LASTEXITCODE -ne 1) { throw "no address: exit code $LASTEXITCODE" }
+          exit 0
       - name: Install with the private Python, as on a PC without one
         env:
           USE_PRIVATE_PYTHON: "1"
-        run: .\install.cmd install --no-vscode
+        run: .\install.cmd install --no-vscode --upstream https://api.example.com
       - name: It runs on the private Python
         run: |
           $id = (Invoke-RestMethod http://127.0.0.1:8765/healthz).pid
